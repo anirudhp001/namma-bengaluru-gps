@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Namma Bengaluru GPS — Dijkstra's Navigator</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Nunito:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #fdfaf4;
+  --bg2:       #f5f0e8;
+  --panel:     #ffffff;
+  --border:    rgba(160,130,80,0.15);
+  --border2:   rgba(160,130,80,0.3);
+  --ink:       #1a1208;
+  --ink2:      #5a4a2a;
+  --muted:     #9a8a6a;
+  --accent:    #c0392b;
+  --accent2:   #e67e22;
+  --blue:      #2471a3;
+  --green:     #1e8449;
+  --purple:    #7d3c98;
+  --road:      rgba(180,150,90,0.25);
+  --path-clr:  #1e8449;
+  --visit-clr: #7d3c98;
+  --mono:      'IBM Plex Mono', monospace;
+  --head:      'Rajdhani', sans-serif;
+  --body:      'Nunito', sans-serif;
+}
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg2);
+  color: var(--ink);
+  font-family: var(--body);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  position: relative;
+}
+
+/* Grid moved to canvas wrapper */
+
+header {
+  position: relative; z-index: 10;
+  background: var(--accent);
+  padding: 0.75rem 1.5rem;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 12px rgba(192,57,43,0.25);
+}
+.hdr-left { display: flex; align-items: center; gap: 12px; }
+.hdr-icon {
+  width: 36px; height: 36px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.hdr-title {
+  font-family: var(--head);
+  font-size: 22px; font-weight: 700;
+  color: #fff; letter-spacing: 1px;
+  line-height: 1;
+}
+.hdr-sub {
+  font-family: var(--mono);
+  font-size: 10px; color: rgba(255,255,255,0.70);
+  letter-spacing: 1px; margin-top: 2px;
+}
+.hdr-badge {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 20px;
+  padding: 4px 14px;
+  font-family: var(--mono);
+  font-size: 11px; color: #fff;
+}
+
+.main {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: 325px 1fr;
+  flex: 1;
+  height: calc(100vh - 62px);
+}
+
+.sidebar {
+  background: var(--panel);
+  border-right: 1px solid var(--border2);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  box-shadow: 2px 0 16px rgba(160,130,80,0.08);
+}
+
+.s-section {
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.s-label {
+  font-family: var(--head);
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.9rem;
+  display: flex; align-items: center; gap: 6px;
+}
+.s-label::before {
+  content: '';
+  display: inline-block;
+  width: 12px; height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.field { margin-bottom: 10px; }
+.field label {
+  display: block;
+  font-size: 12px; color: var(--muted);
+  font-family: var(--mono);
+  margin-bottom: 4px;
+}
+
+.sel-wrap { position: relative; }
+.sel-wrap::after {
+  content: '▾';
+  position: absolute; right: 10px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted); font-size: 11px;
+  pointer-events: none;
+}
+select {
+  width: 100%; padding: 9px 30px 9px 12px;
+  font-family: var(--body); font-size: 13px;
+  background: var(--bg2); color: var(--ink);
+  border: 1px solid var(--border2);
+  border-radius: 8px; outline: none;
+  appearance: none; cursor: pointer;
+  transition: border-color 0.2s;
+}
+select:focus { border-color: var(--blue); }
+
+.btn-go {
+  width: 100%; padding: 11px;
+  background: var(--accent);
+  color: #fff; border: none;
+  border-radius: 8px;
+  font-family: var(--head); font-size: 16px; font-weight: 700;
+  letter-spacing: 1px; cursor: pointer;
+  margin-top: 4px;
+  transition: background 0.2s, transform 0.1s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-go:hover { background: #a93226; }
+.btn-go:active { transform: scale(0.98); }
+
+.btn-reset {
+  width: 100%; padding: 8px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  font-family: var(--body); font-size: 13px;
+  cursor: pointer; margin-top: 6px;
+  transition: color 0.2s, border-color 0.2s;
+}
+.btn-reset:hover { color: var(--ink); border-color: var(--muted); }
+
+.result-card {
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.rc-heading {
+  font-family: var(--mono);
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.path-chips {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  min-height: 30px; margin-bottom: 10px;
+  align-items: center;
+}
+.chip {
+  background: var(--green); color: #fff;
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  padding: 3px 10px; border-radius: 20px;
+  opacity: 0; transform: translateY(6px);
+  transition: opacity 0.3s, transform 0.3s;
+}
+.chip.in { opacity: 1; transform: translateY(0); }
+.chip-arrow { color: var(--muted); font-size: 13px; }
+
+.total-dist {
+  font-family: var(--mono); font-size: 13px;
+  color: var(--ink2); margin-top: 6px;
+  padding-top: 8px; border-top: 1px solid var(--border);
+}
+.total-dist strong { color: var(--green); font-size: 16px; }
+
+.dist-table { margin-top: 8px; max-height: 120px; overflow-y: auto; }
+.dist-table::-webkit-scrollbar { width: 4px; }
+.dist-table::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+.dt-row {
+  display: flex; justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 12px; color: var(--muted);
+  font-family: var(--mono);
+}
+.dt-row:last-child { border-bottom: none; }
+.dt-row .val { color: var(--ink2); }
+.dt-row.on-path .val { color: var(--green); font-weight: 600; }
+
+.steps-log {
+  flex: 1; overflow-y: auto;
+  padding: 1rem 1.25rem;
+}
+.steps-log::-webkit-scrollbar { width: 4px; }
+.steps-log::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.log-item {
+  font-family: var(--mono); font-size: 11px;
+  color: var(--muted);
+  padding: 5px 0 5px 12px;
+  border-left: 2px solid var(--border);
+  margin-bottom: 4px;
+  opacity: 0; transform: translateX(-4px);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.log-item.in { opacity: 1; transform: translateX(0); }
+.log-item .loc { color: var(--blue); }
+.log-item .d   { color: var(--green); }
+
+.canvas-wrap {
+  position: relative; overflow: hidden;
+  background-color: var(--bg2);
+  background-image:
+    repeating-linear-gradient(0deg,   transparent, transparent 39px, rgba(160,130,80,0.05) 39px, rgba(160,130,80,0.05) 40px),
+    repeating-linear-gradient(90deg,  transparent, transparent 39px, rgba(160,130,80,0.05) 39px, rgba(160,130,80,0.05) 40px);
+}
+canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+
+.legend {
+  position: absolute; top: 14px; right: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  border-radius: 10px; padding: 10px 14px;
+  font-family: var(--mono); font-size: 11px;
+  box-shadow: 0 2px 8px rgba(160,130,80,0.1);
+  pointer-events: none;
+}
+.leg-row {
+  display: flex; align-items: center;
+  gap: 8px; color: var(--ink);
+  margin-bottom: 5px;
+}
+.leg-row:last-child { margin-bottom: 0; }
+.leg-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%; flex-shrink: 0;
+}
+.leg-line {
+  width: 20px; height: 3px;
+  border-radius: 2px; flex-shrink: 0;
+}
+
+.speed-ctrl {
+  position: absolute; bottom: 14px; right: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  border-radius: 8px; padding: 7px 12px;
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 11px; color: var(--ink);
+  box-shadow: 0 2px 8px rgba(160,130,80,0.1);
+}
+.speed-ctrl input[type=range] {
+  width: 70px; cursor: pointer;
+  accent-color: var(--accent);
+}
+#speedVal { color: var(--ink); font-weight: 500; }
+
+.zoom-controls {
+  position: absolute; right: 14px; top: 50%;
+  transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 4px;
+  z-index: 20;
+}
+.zoom-btn {
+  width: 32px; height: 32px;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  border-radius: 6px; color: var(--ink2);
+  font-size: 16px; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  box-shadow: 0 2px 6px rgba(160,130,80,0.06);
+}
+.zoom-btn:hover { background: var(--bg2); border-color: var(--green); color: var(--green); }
+
+.zoom-indicator {
+  position: absolute; right: 14px; bottom: 110px;
+  font-family: var(--mono); font-size: 10px; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 4px; padding: 2px 6px; z-index: 20;
+}
+
+.compass {
+  position: absolute; bottom: 14px; left: 14px;
+  width: 54px; height: 54px;
+  opacity: 0.4;
+}
+
+/* Audio control badge */
+.audio-badge {
+  display: flex; align-items: center; gap: 4px;
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 20px; padding: 4px 10px; cursor: pointer;
+  font-family: var(--mono); font-size: 11px;
+}
+.audio-badge:hover { border-color: var(--green); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-left">
+    <div class="hdr-icon">🗺</div>
+    <div>
+      <div class="hdr-title">NAMMA BENGALURU GPS</div>
+      <div class="hdr-sub">DIJKSTRA'S SHORTEST PATH NAVIGATOR</div>
+    </div>
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px;">
+    <div class="audio-badge" onclick="toggleMute()">
+      <span id="audioIcon">🔈</span> <span id="audioText">Muted</span>
+    </div>
+    <div class="hdr-badge">v1.1 · 20 Localities</div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <div class="s-section">
+      <div class="s-label">Route Planner</div>
+
+      <div class="field">
+        <label>FROM (source locality)</label>
+        <div class="sel-wrap">
+          <select id="srcSel"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>TO (destination locality)</label>
+        <div class="sel-wrap">
+          <select id="dstSel"></select>
+        </div>
+      </div>
+
+      <button class="btn-go" onclick="runDijkstra()">
+        <span>▶</span> FIND SHORTEST PATH
+      </button>
+      <button class="btn-reset" onclick="resetAll()">↺ Reset Map</button>
+    </div>
+
+    <div class="s-section">
+      <div class="s-label">Result</div>
+      <div class="result-card">
+        <div class="rc-heading">Shortest Route</div>
+        <div class="path-chips" id="pathChips">
+          <span style="color:var(--muted);font-family:var(--mono);font-size:11px;">— run the algorithm above —</span>
+        </div>
+        <div class="total-dist" id="totalDist"></div>
+
+        <button id="grokBtn" class="btn-go" style="background:#1e8449;margin-top:10px;margin-bottom:10px;display:none;font-size:13px;padding:7px 10px;" onclick="toggleGrokGuide()">
+          🧠 Ask Grok Guide
+        </button>
+
+        <div class="rc-heading" style="margin-top:10px;">All distances from source</div>
+        <div class="dist-table" id="distTable"></div>
+      </div>
+    </div>
+
+    <div class="steps-log">
+      <div class="s-label">Algorithm Log</div>
+      <div id="logBox"></div>
+    </div>
+
+  </div>
+
+  <!-- MAP CANVAS -->
+  <div class="canvas-wrap">
+    <canvas id="c"></canvas>
+
+    <!-- Grok AI Panel Overlay -->
+    <div id="grokPanel" class="directions-panel" style="display:none;position:absolute;left:14px;top:14px;bottom:auto;width:320px;max-height:80vh;z-index:100;border-color:rgba(30,132,73,0.4);box-shadow:0 8px 30px rgba(30,132,73,0.15);background:var(--panel);flex-direction:column;border-radius:16px;border:1.5px solid var(--border2);overflow:hidden;animation:slideUp 0.22s ease;">
+      <div class="dp-header" style="background:var(--bg2);padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:between;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:18px;">🧠</span>
+          <div>
+            <div style="font-weight:700;font-size:11px;color:var(--ink);text-transform:uppercase;">GROK AI TRAVEL COMPANION</div>
+            <div style="font-family:var(--mono);font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px;">xAI Route Insights</div>
+          </div>
+        </div>
+        <button onclick="closeGrokPanel()" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;margin-left:auto;line-height:1;">×</button>
+      </div>
+      <div id="grokContent" class="dp-steps" style="padding:14px;overflow-y:auto;flex:1;max-height:60vh;font-family:var(--body);">
+        <!-- Content will be injected here -->
+      </div>
+      <div style="display:flex;justify-content:between;padding:6px 14px;background:rgba(0,0,0,0.03);border-top:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;">
+        <span>Model: grok-beta</span>
+        <span style="margin-left:auto;">© Namma Bengaluru GPS</span>
+      </div>
+    </div>
+
+    <div class="zoom-controls">
+      <button class="zoom-btn" onclick="zoomIn()" title="Zoom in">+</button>
+      <button class="zoom-btn" onclick="resetZoom()" title="Reset view">⊙</button>
+      <button class="zoom-btn" onclick="zoomOut()" title="Zoom out">−</button>
+    </div>
+
+    <div class="zoom-indicator" id="zoomIndicator">100% · 20 localities</div>
+
+    <div class="legend">
+      <div class="leg-row"><div class="leg-dot" style="background:#c0392b"></div>Source</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#e67e22"></div>Destination</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#7d3c98"></div>Visited</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#1e8449"></div>Shortest path</div>
+      <div class="leg-row"><div class="leg-line" style="background:#1e8449"></div>Path road</div>
+      <div class="leg-row"><div class="leg-line" style="background:rgba(180,150,90,0.4)"></div>Normal road</div>
+    </div>
+
+    <div class="speed-ctrl">
+      Speed:
+      <input type="range" id="speedSlider" min="1" max="5" value="3" step="1"
+             oninput="document.getElementById('speedVal').textContent=this.value+'×'"/>
+      <span id="speedVal">3×</span>
+    </div>
+
+    <!-- Compass Rose SVG -->
+    <svg class="compass animate-spin" viewBox="0 0 54 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="27" cy="27" r="25" stroke="rgba(160,130,80,0.4)" stroke-width="1"/>
+      <polygon points="27,4 30,24 27,27 24,24" fill="#c0392b"/>
+      <polygon points="27,50 30,30 27,27 24,30" fill="rgba(160,130,80,0.5)"/>
+      <polygon points="4,27 24,24 27,27 24,30" fill="rgba(160,130,80,0.5)"/>
+      <polygon points="50,27 30,24 27,27 30,30" fill="rgba(160,130,80,0.5)"/>
+      <text x="27" y="11" text-anchor="middle" font-size="7" fill="rgba(160,130,80,0.8)" font-family="Rajdhani,sans-serif" font-weight="700">N</text>
+    </svg>
+
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════
+   BANGALORE LOCALITIES + POSITIONS
+   Positions are proportional (0–1)
+   based on approximate real geography
+═══════════════════════════════ */
+const LOCS = {
+  'Majestic':         { x:0.35, y:0.42 },
+  'Shivajinagar':     { x:0.42, y:0.38 },
+  'MG Road':          { x:0.48, y:0.42 },
+  'Koramangala':      { x:0.52, y:0.55 },
+  'Indiranagar':      { x:0.58, y:0.43 },
+  'Whitefield':       { x:0.78, y:0.40 },
+  'Electronic City':  { x:0.55, y:0.78 },
+  'Bannerghatta Rd':  { x:0.44, y:0.70 },
+  'Jayanagar':        { x:0.38, y:0.62 },
+  'JP Nagar':         { x:0.32, y:0.70 },
+  'Banashankari':     { x:0.27, y:0.65 },
+  'Rajajinagar':      { x:0.27, y:0.38 },
+  'Malleswaram':      { x:0.30, y:0.33 },
+  'Yeshwanthpur':     { x:0.22, y:0.30 },
+  'Hebbal':           { x:0.38, y:0.22 },
+  'Yelahanka':        { x:0.40, y:0.12 },
+  'Marathahalli':     { x:0.68, y:0.50 },
+  'HSR Layout':       { x:0.58, y:0.65 },
+  'BTM Layout':       { x:0.50, y:0.67 },
+  'Silk Board':       { x:0.55, y:0.70 },
+};
+
+/* EDGES — [A, B, distance_in_km] */
+const EDGES = [
+  ['Majestic','Shivajinagar',3],
+  ['Majestic','Rajajinagar',4],
+  ['Majestic','Malleswaram',3],
+  ['Majestic','Jayanagar',6],
+  ['Shivajinagar','MG Road',3],
+  ['Shivajinagar','Hebbal',8],
+  ['MG Road','Indiranagar',5],
+  ['MG Road','Koramangala',6],
+  ['Indiranagar','Whitefield',15],
+  ['Indiranagar','Marathahalli',8],
+  ['Whitefield','Marathahalli',7],
+  ['Marathahalli','HSR Layout',9],
+  ['Marathahalli','Koramangala',10],
+  ['Koramangala','HSR Layout',5],
+  ['Koramangala','BTM Layout',4],
+  ['Koramangala','Indiranagar',7],
+  ['HSR Layout','BTM Layout',3],
+  ['HSR Layout','Silk Board',4],
+  ['BTM Layout','Silk Board',3],
+  ['BTM Layout','Electronic City',12],
+  ['Silk Board','Electronic City',9],
+  ['Electronic City','Bannerghatta Rd',10],
+  ['Bannerghatta Rd','Jayanagar',5],
+  ['Bannerghatta Rd','JP Nagar',7],
+  ['Jayanagar','JP Nagar',4],
+  ['Jayanagar','BTM Layout',5],
+  ['JP Nagar','Banashankari',4],
+  ['Banashankari','Rajajinagar',12],
+  ['Rajajinagar','Malleswaram',3],
+  ['Malleswaram','Yeshwanthpur',3],
+  ['Yeshwanthpur','Hebbal',10],
+  ['Hebbal','Yelahanka',10],
+  ['Majestic','Banashankari',10],
+  ['MG Road','Shivajinagar',3],
+];
+
+/* Build adjacency list */
+function buildGraph() {
+  const g = {};
+  for (const k in LOCS) g[k] = [];
+  for (const [a,b,w] of EDGES) {
+    g[a].push({to:b, w});
+    g[b].push({to:a, w});
+  }
+  return g;
+}
+
+/* ═══════════════════════════════
+   DIJKSTRA with step recording
+═══════════════════════════════ */
+function dijkstra(graph, src, dst) {
+  const dist={}, prev={};
+  for (const k in graph) dist[k] = Infinity;
+  dist[src] = 0;
+  const visited = new Set();
+  const pq = [[0, src]];
+  const steps = [];
+
+  while (pq.length) {
+    pq.sort((a,b)=>a[0]-b[0]);
+    const [d, u] = pq.shift();
+    if (visited.has(u)) continue;
+    visited.add(u);
+    steps.push({ node:u, dist:d, snapshot:{...dist} });
+    if (u===dst) break;
+    for (const {to, w} of graph[u]) {
+      if (visited.has(to)) continue;
+      const nd = dist[u] + w;
+      if (nd < dist[to]) {
+        dist[to] = nd;
+        prev[to] = u;
+        pq.push([nd, to]);
+      }
+    }
+  }
+
+  const path = [];
+  let cur = dst;
+  while (cur) { path.unshift(cur); cur = prev[cur]; }
+  if (path[0]!==src) return { path:[], total:Infinity, steps, dist };
+  return { path, total: dist[dst], steps, dist };
+}
+
+/* ═══════════════════════════════
+   WEB AUDIO API SYNTHESIZER
+═══════════════════════════════ */
+let audioCtx = null;
+let isMuted = true;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  document.getElementById('audioIcon').textContent = isMuted ? '🔈' : '🔊';
+  document.getElementById('audioText').textContent = isMuted ? 'Muted' : 'Sound ON';
+  if (!isMuted) getAudioCtx();
+}
+
+function playTick(freq = 600) {
+  if (isMuted) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.5, ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.09);
+  } catch(e){}
+}
+
+function playRelax() {
+  if (isMuted) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, ctx.currentTime);
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.05);
+  } catch(e){}
+}
+
+function playChime() {
+  if (isMuted) return;
+  try {
+    const ctx = getAudioCtx();
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    const now = ctx.currentTime;
+    notes.forEach((freq, idx) => {
+      const time = now + idx * 0.06;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, time);
+      gain.gain.setValueAtTime(0.0, time);
+      gain.gain.linearRampToValueAtTime(0.08, time + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(time);
+      osc.stop(time + 0.4);
+    });
+  } catch(e){}
+}
+
+/* ═══════════════════════════════
+   HIGH-PERFORMANCE CANVAS RENDERER
+═══════════════════════════════ */
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+// Camera refs
+let zoom = 1, panX = 0, panY = 0;
+let targetZoom = 1, targetPanX = 0, targetPanY = 0;
+let pathProgress = 0;
+
+function resize() {
+  const wrap = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Active route state
+let activeSrc = null, activeDst = null;
+let activeVisited = new Set();
+let activePath = [];
+
+function pos(name) {
+  const l = LOCS[name];
+  if (!l) return { x: 0, y: 0 };
+  const wx = 0.06 * W + l.x * W * 0.88;
+  const wy = 0.06 * H + l.y * H * 0.88;
+  return { x: wx * zoom + panX, y: wy * zoom + panY };
+}
+
+function drawBg() {
+  const grad = ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.8);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(60,40,20,0.12)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+}
+
+function drawArrow(x1, y1, x2, y2, color, size) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const mx = (x1 * 0.55 + x2 * 0.45);
+  const my = (y1 * 0.55 + y2 * 0.45);
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-size, -size * 0.5);
+  ctx.lineTo(-size, size * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+const MAP_FEATURES = {
+  highways: [
+    // NH 44 (North-South)
+    {
+      name: 'NH 44',
+      points: [
+        [77.7118, 13.2466], // Devanahalli
+        [77.5963, 13.1007], // Yelahanka
+        [77.5988, 13.0354], // Hebbal
+        [77.5957, 13.0227], // RT Nagar
+        [77.6057, 12.9857], // Shivajinagar
+        [77.6119, 12.9738], // MG Road
+        [77.6041, 12.9625], // Richmond Town
+        [77.5968, 12.9489], // Wilson Garden
+        [77.6245, 12.9352], // Koramangala
+        [77.6229, 12.9174], // Silk Board
+        [77.6194, 12.8978], // Bommanahalli
+        [77.6700, 12.8500], // Electronic City
+        [77.6579, 12.8248], // Bommasandra
+        [77.7118, 12.8001], // Chandapura
+        [77.7710, 12.7807]  // Attibele
+      ]
+    },
+    // NH 75 (West-East)
+    {
+      name: 'NH 75',
+      points: [
+        [77.4900, 13.1500], // Hesaraghatta area
+        [77.5009, 13.0433], // Nagasandra
+        [77.5273, 13.0329], // Peenya
+        [77.5462, 13.0285], // Yeshwanthpur
+        [77.5683, 13.0071], // Malleswaram
+        [77.5709, 12.9772], // Majestic
+        [77.6119, 12.9738], // MG Road
+        [77.6412, 12.9719], // Indiranagar
+        [77.6698, 12.9966], // Tin Factory
+        [77.7265, 13.0070], // KR Puram
+        [77.7922, 13.0722]  // Hosakote
+      ]
+    },
+    // NICE Road
+    {
+      name: 'NICE Road',
+      points: [
+        [77.4800, 13.0300], // Tumkur road start
+        [77.4700, 12.9600], // West outer
+        [77.4800, 12.9000], // Kengeri
+        [77.5100, 12.8600], // South-West
+        [77.5729, 12.8600], // Kanakapura road link
+        [77.6006, 12.8800], // Bannerghatta road link
+        [77.6700, 12.8500]  // Electronic City link
+      ]
+    },
+    // Outer Ring Road (ORR)
+    {
+      name: 'Outer Ring Road',
+      points: [
+        [77.5988, 13.0354], // Hebbal (North)
+        [77.6465, 13.0191], // HBR Layout
+        [77.6698, 12.9966], // Tin Factory (East)
+        [77.7019, 12.9562], // Marathahalli
+        [77.6758, 12.9261], // Bellandur
+        [77.6229, 12.9174], // Silk Board (South)
+        [77.6046, 12.9123], // BTM Layout
+        [77.5857, 12.9063], // JP Nagar
+        [77.5468, 12.9259], // Banashankari
+        [77.5119, 12.9689], // Nagarabhavi
+        [77.5273, 13.0329], // Peenya
+        [77.5490, 13.0449], // Jalahalli
+        [77.5988, 13.0354]  // Hebbal
+      ]
+    }
+  ],
+  lakes: [
+    {
+      name: 'Bellandur Lake',
+      points: [
+        [77.660, 12.935],
+        [77.670, 12.940],
+        [77.680, 12.938],
+        [77.685, 12.930],
+        [77.675, 12.925],
+        [77.662, 12.928]
+      ]
+    },
+    {
+      name: 'Varthur Lake',
+      points: [
+        [77.735, 12.945],
+        [77.745, 12.948],
+        [77.755, 12.942],
+        [77.750, 12.932],
+        [77.740, 12.935]
+      ]
+    },
+    {
+      name: 'Ulsoor Lake',
+      points: [
+        [77.615, 12.983],
+        [77.622, 12.985],
+        [77.625, 12.978],
+        [77.618, 12.976]
+      ]
+    },
+    {
+      name: 'Hebbal Lake',
+      points: [
+        [77.585, 13.045],
+        [77.595, 13.048],
+        [77.600, 13.040],
+        [77.590, 13.036]
+      ]
+    },
+    {
+      name: 'Madiwala Lake',
+      points: [
+        [77.610, 12.920],
+        [77.620, 12.922],
+        [77.622, 12.915],
+        [77.612, 12.912]
+      ]
+    }
+  ],
+  parks: [
+    {
+      name: 'Cubbon Park',
+      points: [
+        [77.590, 12.978],
+        [77.598, 12.982],
+        [77.602, 12.974],
+        [77.593, 12.970]
+      ]
+    },
+    {
+      name: 'Lalbagh',
+      points: [
+        [77.580, 12.953],
+        [77.592, 12.953],
+        [77.590, 12.940],
+        [77.582, 12.942]
+      ]
+    },
+    {
+      name: 'GKVK Campus',
+      points: [
+        [77.570, 13.080],
+        [77.585, 13.085],
+        [77.580, 13.055],
+        [77.568, 13.060]
+      ]
+    }
+  ],
+  boundary: [
+    [77.48, 13.12], [77.52, 13.14], [77.60, 13.15], [77.68, 13.13],
+    [77.72, 13.08], [77.76, 13.02], [77.77, 12.95], [77.75, 12.90],
+    [77.70, 12.86], [77.64, 12.83], [77.58, 12.82], [77.52, 12.85],
+    [77.46, 12.88], [77.44, 12.95], [77.45, 13.02], [77.48, 13.12]
+  ]
+};
+
+// Regression Coordinate Projection Mapping from Real Lon/Lat to Normalized (0-1) coordinates
+function cxReg(lon) { return 0.35 + (lon - 77.5709) * 2.4; }
+function cyReg(lat) { return 0.42 - (lat - 12.9772) * 2.83; }
+
+function drawMapFeatures() {
+  const lakeFill    = 'rgba(130, 170, 210, 0.45)';
+  const lakeStroke  = 'rgba(90, 140, 180, 0.85)';
+  const parkFill    = 'rgba(120, 175, 110, 0.40)';
+  const parkStroke  = 'rgba(80, 140, 70, 0.80)';
+  const highwayColor = 'rgba(139, 100, 55, 0.65)';
+  const boundaryColor = 'rgba(192, 57, 43, 0.60)';
+  
+  const helperWorldToScreen = (lon, lat) => {
+    const xVal = cxReg(lon);
+    const yVal = cyReg(lat);
+    const wx = 0.06 * W + xVal * W * 0.88;
+    const wy = 0.06 * H + yVal * H * 0.88;
+    return { x: wx * zoom + panX, y: wy * zoom + panY };
+  };
+
+  // 1. Draw Parks
+  ctx.save();
+  for (const park of MAP_FEATURES.parks) {
+    ctx.beginPath();
+    park.points.forEach((pt, idx) => {
+      const p = helperWorldToScreen(pt[0], pt[1]);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = parkFill;
+    ctx.fill();
+    ctx.strokeStyle = parkStroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    
+    if (zoom > 1.2) {
+      const pts = park.points.map(pt => helperWorldToScreen(pt[0], pt[1]));
+      const mx = pts.reduce((sum, p) => sum + p.x, 0) / pts.length;
+      const my = pts.reduce((sum, p) => sum + p.y, 0) / pts.length;
+      ctx.font = `italic 600 ${Math.round(8 * zoom)}px Nunito, sans-serif`;
+      ctx.fillStyle = 'rgba(50, 100, 50, 0.80)';
+      ctx.textAlign = 'center';
+      ctx.fillText(park.name, mx, my);
+    }
+  }
+
+  // 2. Draw Lakes
+  for (const lake of MAP_FEATURES.lakes) {
+    ctx.beginPath();
+    lake.points.forEach((pt, idx) => {
+      const p = helperWorldToScreen(pt[0], pt[1]);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = lakeFill;
+    ctx.fill();
+    ctx.strokeStyle = lakeStroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    
+    if (zoom > 1.2) {
+      const pts = lake.points.map(pt => helperWorldToScreen(pt[0], pt[1]));
+      const mx = pts.reduce((sum, p) => sum + p.x, 0) / pts.length;
+      const my = pts.reduce((sum, p) => sum + p.y, 0) / pts.length;
+      ctx.font = `italic 600 ${Math.round(8 * zoom)}px Nunito, sans-serif`;
+      ctx.fillStyle = 'rgba(40, 75, 110, 0.80)';
+      ctx.textAlign = 'center';
+      ctx.fillText(lake.name, mx, my);
+    }
+  }
+
+  // 3. Draw Highways / Major Ring Roads
+  ctx.setLineDash([]);
+  for (const hw of MAP_FEATURES.highways) {
+    ctx.beginPath();
+    hw.points.forEach((pt, idx) => {
+      const p = helperWorldToScreen(pt[0], pt[1]);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.strokeStyle = highwayColor;
+    ctx.lineWidth = hw.name === 'Outer Ring Road' || hw.name === 'NICE Road' ? 2.5 * zoom : 1.8 * zoom;
+    ctx.stroke();
+    
+    if (zoom > 1.1) {
+      const pMid = helperWorldToScreen(hw.points[Math.floor(hw.points.length / 2)][0], hw.points[Math.floor(hw.points.length / 2)][1]);
+      ctx.font = `700 ${Math.round(7.5 * zoom)}px 'IBM Plex Mono', monospace`;
+      ctx.fillStyle = 'rgba(100, 65, 20, 0.75)';
+      ctx.textAlign = 'center';
+      ctx.fillText(hw.name, pMid.x, pMid.y - 4);
+    }
+  }
+
+  // 4. Draw Municipal Boundary (Dotted Outline)
+  ctx.beginPath();
+  MAP_FEATURES.boundary.forEach((pt, idx) => {
+    const p = helperWorldToScreen(pt[0], pt[1]);
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.closePath();
+  ctx.strokeStyle = boundaryColor;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// 60FPS continuous render tick
+function renderTick() {
+  // 1. Camera glides (lerp interpolation)
+  zoom += (targetZoom - zoom) * 0.09;
+  panX += (targetPanX - panX) * 0.09;
+  panY += (targetPanY - panY) * 0.09;
+
+  // 2. Path line reveal reveal progress
+  const pathActive = activePath.length > 0;
+  const targetProgress = pathActive ? 1 : 0;
+  pathProgress += (targetProgress - pathProgress) * 0.05;
+
+  const dpr = window.devicePixelRatio || 1;
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0,0,W,H);
+  drawBg();
+
+  // Draw Background Bangalore Map Features (Lakes, Parks, Highways, Boundary)
+  drawMapFeatures();
+
+  // Canvas grid removed to let CSS wrapper grid show through cleanly
+
+  const pathEdge = new Set();
+  for (let i=0;i<activePath.length-1;i++) {
+    pathEdge.add(activePath[i]+'|'+activePath[i+1]);
+    pathEdge.add(activePath[i+1]+'|'+activePath[i]);
+  }
+
+  /* 3. Draw Normal Edges */
+  for (const [a,b,w] of EDGES) {
+    const onPath = pathEdge.has(a+'|'+b);
+    if (onPath) continue; // Draw normal edges first; path edges are drawn on top later
+    const p1=pos(a), p2=pos(b);
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.strokeStyle = '#4a5568';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Weight label
+    if (zoom > 0.8) {
+      const mx=(p1.x+p2.x)/2, my=(p1.y+p2.y)/2;
+      ctx.font = `${Math.round(10 * zoom)}px IBM Plex Mono, monospace`;
+      ctx.fillStyle = '#4a5568';
+      ctx.textAlign = 'center';
+      ctx.fillText(w+'km', mx, my-5);
+    }
+  }
+
+  /* 4. Draw Shortest Path Edges with Animated Reveal */
+  if (activePath.length > 1) {
+    const N = activePath.length - 1;
+    for (let i = 0; i < N; i++) {
+      const a = activePath[i];
+      const b = activePath[i+1];
+      const p1 = pos(a);
+      const p2 = pos(b);
+
+      const segmentProgress = (pathProgress * N) - i;
+      if (segmentProgress > 0) {
+        const drawProgress = Math.min(1, segmentProgress);
+        const currentPEnd = {
+          x: p1.x + (p2.x - p1.x) * drawProgress,
+          y: p1.y + (p2.y - p1.y) * drawProgress
+        };
+
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(currentPEnd.x, currentPEnd.y);
+        ctx.strokeStyle = '#1e8449';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        if (drawProgress > 0.65) {
+          drawArrow(p1.x, p1.y, currentPEnd.x, currentPEnd.y, '#1e8449', 6);
+        }
+
+        // Distance tag
+        if (zoom > 0.8) {
+          const edge = EDGES.find(([u, v]) => (u === a && v === b) || (u === b && v === a));
+          const w = edge ? edge[2] : 0;
+          const mx = (p1.x + currentPEnd.x) / 2, my = (p1.y + currentPEnd.y) / 2;
+          ctx.font = `${Math.round(10 * zoom)}px IBM Plex Mono, monospace`;
+          ctx.fillStyle = '#1e8449';
+          ctx.textAlign = 'center';
+          ctx.fillText(w+'km', mx, my-5);
+        }
+      }
+    }
+  }
+
+  /* 5. Flowing Travel Particles */
+  if (activePath.length > 1 && pathProgress > 0.8) {
+    const N = activePath.length - 1;
+    const time = performance.now() / 1000;
+    const speed = 0.5;
+    for (let i = 0; i < N; i++) {
+      const a = activePath[i];
+      const b = activePath[i+1];
+      const p1 = pos(a);
+      const p2 = pos(b);
+
+      const progress = (time * speed + (i * 0.28)) % 1.0;
+      const px = p1.x + (p2.x - p1.x) * progress;
+      const py = p1.y + (p2.y - p1.y) * progress;
+
+      ctx.beginPath();
+      ctx.arc(px, py, 3.2 * Math.min(zoom, 1.5), 0, Math.PI * 2);
+      ctx.fillStyle = '#0f5132';
+      ctx.fill();
+    }
+  }
+
+  /* 6. Draw Nodes */
+  const baseR = Math.max(6, Math.round(9 * Math.min(zoom, 1.4)));
+  for (const name in LOCS) {
+    const p = pos(name);
+    if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+
+    const isSrc   = name===activeSrc;
+    const isDst   = name===activeDst;
+    const isVisit = activeVisited.has(name);
+    const onFP    = activePath.includes(name);
+
+    let fill='#ffffff', stroke='#1a1208', r=baseR;
+
+    if (onFP)    { fill='#1e8449'; stroke='#1e8449'; r=baseR + 4; }
+    else if (isSrc) { fill='#c0392b'; stroke='#c0392b'; r=baseR + 5; }
+    else if (isDst) { fill='#e67e22'; stroke='#e67e22'; r=baseR + 5; }
+    else if (isVisit){ fill='#d2b4de'; stroke='#7d3c98'; r=baseR + 2; }
+
+    // Concentric visited radar waves
+    if (isVisit) {
+      const time = performance.now() / 1000;
+      [0, 0.75].forEach(offset => {
+        const elapsed = (time + offset) % 1.5;
+        const radius = r + elapsed * 18;
+        const opacity = 1 - (elapsed / 1.5);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(125,60,152,${opacity})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+    }
+
+    if (isSrc||isDst||onFP) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r+6, 0, Math.PI*2);
+      ctx.fillStyle = isSrc ? 'rgba(192,57,43,0.15)' : isDst ? 'rgba(230,126,34,0.15)' : 'rgba(30,132,73,0.15)';
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI*2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // label
+    const bold = onFP||isSrc||isDst;
+    ctx.font = `${bold?'600':'400'} ${Math.max(9, Math.round(11*Math.min(zoom,1.3)))}px Nunito, sans-serif`;
+    ctx.textAlign = 'center';
+
+    const tw = ctx.measureText(name).width;
+    ctx.fillStyle = 'rgba(245,240,232,0.85)';
+    ctx.beginPath();
+    const lx=p.x-tw/2-4, ly=p.y+r+4, lw=tw+8, lh=14;
+    if (ctx.roundRect) ctx.roundRect(lx,ly,lw,lh,3);
+    else ctx.rect(lx,ly,lw,lh);
+    ctx.fill();
+
+    ctx.fillStyle = onFP ? '#1e8449' : isSrc ? '#c0392b' : isDst ? '#e67e22' : '#4a5568';
+    ctx.fillText(name, p.x, p.y+r+15);
+  }
+
+  // Update zoom indicator label
+  document.getElementById('zoomIndicator').textContent = `${Math.round(zoom * 100)}% · ${Object.keys(LOCS).length} localities`;
+
+  ctx.restore();
+  requestAnimationFrame(renderTick);
+}
+
+// Bounding box auto-centering camera glide
+function autoCenter(nodes) {
+  if (!nodes || nodes.length === 0) return;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  nodes.forEach(name => {
+    const l = LOCS[name];
+    if (l) {
+      if (l.x < minX) minX = l.x;
+      if (l.x > maxX) maxX = l.x;
+      if (l.y < minY) minY = l.y;
+      if (l.y > maxY) maxY = l.y;
+    }
+  });
+
+  if (minX !== Infinity) {
+    const sMinX = 0.06 * W + minX * W * 0.88;
+    const sMaxX = 0.06 * W + maxX * W * 0.88;
+    const sMinY = 0.06 * H + minY * H * 0.88;
+    const sMaxY = 0.06 * H + maxY * H * 0.88;
+
+    const sW = Math.max(10, sMaxX - sMinX);
+    const sH = Math.max(10, sMaxY - sMinY);
+
+    let tz = Math.min((W * 0.65) / sW, (H * 0.65) / sH);
+    tz = Math.max(0.65, Math.min(2.5, tz));
+
+    const centerX = (sMinX + sMaxX) / 2;
+    const centerY = (sMinY + sMaxY) / 2;
+
+    targetZoom = tz;
+    targetPanX = W / 2 - centerX * tz;
+    targetPanY = H / 2 - centerY * tz;
+  }
+}
+
+// Camera control helper triggers
+function zoomIn() { targetZoom = Math.min(targetZoom * 1.25, 5); }
+function zoomOut() { targetZoom = Math.max(targetZoom * 0.8, 0.35); }
+function resetZoom() { targetZoom = 1; targetPanX = 0; targetPanY = 0; }
+
+// Mouse pan and drag handling
+let isDragging = false;
+let startDrag = null;
+
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  startDrag = { x: e.clientX - targetPanX, y: e.clientY - targetPanY, moved: false };
+  isDragging = true;
+});
+
+canvas.addEventListener('mousemove', e => {
+  if (isDragging && startDrag) {
+    startDrag.moved = true;
+    targetPanX = panX = e.clientX - startDrag.x;
+    targetPanY = panY = e.clientY - startDrag.y;
+  }
+});
+
+canvas.addEventListener('mouseup', e => {
+  if (isDragging) {
+    isDragging = false;
+    startDrag = null;
+  }
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.15 : 0.85;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  const currentZ = targetZoom;
+  const nextZ = Math.max(0.35, Math.min(5, currentZ * factor));
+  const scale = nextZ / currentZ;
+
+  targetZoom = nextZ;
+  targetPanX = mx - (mx - targetPanX) * scale;
+  targetPanY = my - (my - targetPanY) * scale;
+}, { passive: false });
+
+/* ═══════════════════════════════
+   POPULATE SELECTS
+═══════════════════════════════ */
+const locs = Object.keys(LOCS);
+const srcSel = document.getElementById('srcSel');
+const dstSel = document.getElementById('dstSel');
+locs.forEach(l => {
+  srcSel.add(new Option(l,l));
+  dstSel.add(new Option(l,l));
+});
+srcSel.value = 'Majestic';
+dstSel.value = 'Whitefield';
+
+/* ═══════════════════════════════
+   ANIMATION ENGINE
+═══════════════════════════════ */
+let animTimer = null;
+
+function delay() { return Math.round(1100 / parseInt(document.getElementById('speedSlider').value)); }
+
+function resetAll() {
+  clearTimeout(animTimer);
+  activeSrc = null; activeDst = null;
+  activeVisited.clear();
+  activePath = [];
+  pathProgress = 0;
+  resetZoom();
+
+  currentGrokPath = null;
+  currentGrokDistance = 0;
+  document.getElementById('grokBtn').style.display = 'none';
+  document.getElementById('grokPanel').style.display = 'none';
+
+  document.getElementById('pathChips').innerHTML =
+    '<span style="color:var(--muted);font-family:var(--mono);font-size:11px;">— run the algorithm above —</span>';
+  document.getElementById('totalDist').innerHTML = '';
+  document.getElementById('distTable').innerHTML = '';
+  document.getElementById('logBox').innerHTML = '';
+  playRelax();
+}
+
+function runDijkstra() {
+  clearTimeout(animTimer);
+  const src = srcSel.value, dst = dstSel.value;
+  if (src===dst) { alert('Please pick different source and destination.'); return; }
+
+  document.getElementById('pathChips').innerHTML =
+    '<span style="color:var(--muted);font-family:var(--mono);font-size:11px;">Computing…</span>';
+  document.getElementById('totalDist').innerHTML = '';
+  document.getElementById('distTable').innerHTML = '';
+  document.getElementById('logBox').innerHTML = '';
+
+  activeSrc = src;
+  activeDst = dst;
+  activeVisited.clear();
+  activePath = [];
+  pathProgress = 0;
+
+  // Camera glide auto-centering around start/end node bounding box
+  autoCenter([src, dst]);
+
+  const graph = buildGraph();
+  const { path, total, steps, dist } = dijkstra(graph, src, dst);
+
+  let i = 0;
+  function tick() {
+    if (i >= steps.length) {
+      activePath = path;
+      autoCenter(path);
+      showResult(path, total, dist, src);
+      playChime();
+      return;
+    }
+    const step = steps[i++];
+    activeVisited.add(step.node);
+    appendLog(step, i);
+    playTick(550 + i * 12);
+    animTimer = setTimeout(tick, delay());
+  }
+
+  tick();
+}
+
+function appendLog(step, idx) {
+  const box = document.getElementById('logBox');
+  const el = document.createElement('div');
+  el.className = 'log-item';
+  const d = step.dist === Infinity ? '∞' : step.dist+'km';
+  el.innerHTML = `<span style="color:var(--muted)">#${idx}</span> Visit <span class="loc">${step.node}</span> → <span class="d">${d}</span>`;
+  box.appendChild(el);
+  requestAnimationFrame(()=>el.classList.add('in'));
+  box.scrollTop = box.scrollHeight;
+}
+
+function showResult(path, total, allDist, src) {
+  const chips = document.getElementById('pathChips');
+  chips.innerHTML = '';
+  if (!path.length) {
+    chips.innerHTML = '<span style="color:#c0392b;font-family:var(--mono);font-size:11px;">No path found!</span>';
+    currentGrokPath = null;
+    currentGrokDistance = 0;
+    document.getElementById('grokBtn').style.display = 'none';
+    return;
+  }
+  path.forEach((loc,i)=>{
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = loc;
+    chips.appendChild(chip);
+    setTimeout(()=>chip.classList.add('in'), i*100);
+    if (i<path.length-1) {
+      const arr = document.createElement('span');
+      arr.className='chip-arrow'; arr.textContent='→';
+      chips.appendChild(arr);
+    }
+  });
+
+  document.getElementById('totalDist').innerHTML =
+    `Distance: <strong>${total} km</strong> &nbsp;|&nbsp; Stops: <strong>${path.length}</strong>`;
+
+  currentGrokPath = path;
+  currentGrokDistance = total;
+  document.getElementById('grokBtn').style.display = 'block';
+
+  const table = document.getElementById('distTable');
+  table.innerHTML='';
+  Object.entries(allDist)
+    .sort((a,b)=>a[1]-b[1])
+    .forEach(([loc,d])=>{
+      const row = document.createElement('div');
+      row.className = 'dt-row' + (path.includes(loc) ? ' on-path' : '');
+      row.innerHTML = `<span>${loc}</span><span class="val">${d===Infinity?'∞':d+' km'}</span>`;
+      table.appendChild(row);
+    });
+}
+
+let currentGrokPath = null;
+let currentGrokDistance = 0;
+
+function toggleGrokGuide() {
+  const panel = document.getElementById('grokPanel');
+  if (panel.style.display === 'flex') {
+    panel.style.display = 'none';
+  } else {
+    panel.style.display = 'flex';
+    fetchGrokGuide();
+  }
+}
+
+function closeGrokPanel() {
+  document.getElementById('grokPanel').style.display = 'none';
+}
+
+async function fetchGrokGuide() {
+  const content = document.getElementById('grokContent');
+  content.innerHTML = `
+    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 0;text-align:center;">
+      <div class="grok-spinner" style="width:24px;height:24px;border:2.5px solid rgba(30,132,73,0.15);border-radius:50%;border-top-color:#1e8449;animation:spin 1s linear infinite;margin-bottom:10px;"></div>
+      <div style="font-family:var(--head);font-size:12px;font-weight:700;color:#1e8449;text-transform:uppercase;letter-spacing:1px;">Grok is analyzing...</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:2px;">Retrieving Bengaluru landmarks...</div>
+    </div>
+  `;
+
+  if (!document.getElementById('grokSpinnerStyle')) {
+    const style = document.createElement('style');
+    style.id = 'grokSpinnerStyle';
+    style.textContent = `
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .grok-md-h3 { font-family:var(--head); font-size:12px; font-weight:700; color:#1e8449; margin-top:12px; margin-bottom:6px; text-transform:uppercase; border-bottom:1px dashed rgba(30,132,73,0.15); padding-bottom:2px; }
+      .grok-md-h4 { font-family:var(--head); font-size:10px; font-weight:700; color:var(--ink); margin-top:10px; margin-bottom:4px; text-transform:uppercase; }
+      .grok-md-p { font-size:11px; color:var(--ink2); line-height:1.5; margin-bottom:6px; }
+      .grok-md-li { font-size:11px; color:var(--ink2); line-height:1.5; margin-left:12px; margin-bottom:4px; list-style-type:square; }
+      .grok-md-code { font-family:var(--mono); font-size:9.5px; background:rgba(30,132,73,0.08); border:1px solid rgba(30,132,73,0.15); color:#1e8449; padding:1px 3px; border-radius:3px; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  try {
+    const response = await fetch('http://localhost:3001/api/grok-guide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source: activeSrc,
+        destination: activeDst,
+        distanceKm: currentGrokDistance,
+        path: currentGrokPath,
+        algorithm: 'dijkstra',
+        trafficMode: 'clear'
+      })
+    });
+
+    const data = await response.json();
+    if (data.success) {
+      content.innerHTML = renderMarkdownHTML(data.guide);
+    } else {
+      throw new Error(data.error || 'Failed to fetch guide');
+    }
+  } catch (err) {
+    content.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 0;text-align:center;">
+        <span style="font-size:20px;margin-bottom:8px;">⚠️</span>
+        <div style="font-size:11px;color:#c0392b;margin-bottom:10px;padding:0 10px;">${err.message || 'Error connecting to backend'}</div>
+        <button onclick="fetchGrokGuide()" style="background:rgba(30,132,73,0.08);border:1px solid rgba(30,132,73,0.2);color:#1e8449;font-family:var(--head);font-weight:700;font-size:10px;padding:5px 12px;border-radius:4px;cursor:pointer;text-transform:uppercase;">↺ Try Again</button>
+      </div>
+    `;
+  }
+}
+
+function renderMarkdownHTML(text) {
+  if (!text) return '';
+  const lines = text.split('\n');
+  return lines.map(line => {
+    let trimmed = line.trim();
+    if (trimmed === '') return '<div style="height:4px;"></div>';
+
+    if (trimmed.startsWith('### ')) {
+      return `<h3 class="grok-md-h3">${trimmed.slice(4)}</h3>`;
+    }
+    if (trimmed.startsWith('#### ')) {
+      return `<h4 class="grok-md-h4">${trimmed.slice(5)}</h4>`;
+    }
+
+    if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
+      const content = parseInlineFormattingHTML(trimmed.slice(2));
+      return `<li class="grok-md-li">${content}</li>`;
+    }
+
+    const parsedLine = parseInlineFormattingHTML(trimmed);
+    return `<p class="grok-md-p">${parsedLine}</p>`;
+  }).join('');
+}
+
+function parseInlineFormattingHTML(text) {
+  let result = text;
+  result = result.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  result = result.replace(/`(.*?)`/g, '<code class="grok-md-code">$1</code>');
+  return result;
+}
+
+// Start continuous render loop
+requestAnimationFrame(renderTick);
+</script>
+</body>
+</html>

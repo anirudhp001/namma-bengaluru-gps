@@ -1,0 +1,66 @@
+{
+  "users": [
+    {
+      "id": "usr_mpil2hx1",
+      "name": "Suresh",
+      "email": "suresh@gmail.com",
+      "password": "1234",
+      "createdAt": "2026-05-23T16:49:08.149Z"
+    }
+  ],
+  "history": [
+    {
+      "id": "rec_mpil46c8",
+      "userId": "usr_mpil2hx1",
+      "source": "BTM Layout",
+      "destination": "Yeshwanthpur",
+      "distanceKm": 17,
+      "stopCount": 5,
+      "searchedAt": "2026-05-23T16:50:26.456Z"
+    },
+    {
+      "id": "rec_mpilneud",
+      "userId": "usr_mpil2hx1",
+      "source": "Majestic",
+      "destination": "Whitefield",
+      "distanceKm": 26,
+      "stopCount": 5,
+      "algorithm": "dijkstra",
+      "trafficMode": "clear",
+      "searchedAt": "2026-05-23T17:05:23.941Z"
+    },
+    {
+      "id": "rec_mpilnr9n",
+      "userId": "usr_mpil2hx1",
+      "source": "Majestic",
+      "destination": "Whitefield",
+      "distanceKm": 26,
+      "stopCount": 5,
+      "algorithm": "bfs",
+      "trafficMode": "clear",
+      "searchedAt": "2026-05-23T17:05:40.043Z"
+    },
+    {
+      "id": "rec_mpiloa4n",
+      "userId": "usr_mpil2hx1",
+      "source": "Majestic",
+      "destination": "Whitefield",
+      "distanceKm": 26,
+      "stopCount": 5,
+      "algorithm": "bfs",
+      "trafficMode": "clear",
+      "searchedAt": "2026-05-23T17:06:04.487Z"
+    },
+    {
+      "id": "rec_mpilonxm",
+      "userId": "usr_mpil2hx1",
+      "source": "Majestic",
+      "destination": "Whitefield",
+      "distanceKm": 78,
+      "stopCount": 5,
+      "algorithm": "dijkstra",
+      "trafficMode": "jammed",
+      "searchedAt": "2026-05-23T17:06:22.378Z"
+    }
+  ]
+}
